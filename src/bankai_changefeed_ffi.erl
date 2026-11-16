@@ -127,21 +127,16 @@ tail_page_json(Workspace, After, Limit)
             [] -> After;
             _ -> element(4, lists:last(Bounded))
         end,
-        EventsJson = case [event_json(Row) || Row <- Bounded] of
-            [] -> <<"[]">>;
-            Events -> [<<"[">>, join_comma(Events), <<"]">>]
-        end,
+        EventsJson = json_array([event_json(Row) || Row <- Bounded]),
         {ok, iolist_to_binary([
             <<"{\"floor\":">>, integer_to_binary(Floor),
             <<",\"latest\":">>, integer_to_binary(Latest),
             <<",\"next_after\":">>, integer_to_binary(NextAfter),
             <<",\"events\":">>, EventsJson, <<"}">>
         ])}
-    end).
-
-join_comma([]) -> [];
-join_comma([Item]) -> Item;
-join_comma([Item | Rest]) -> [Item, <<",">>, join_comma(Rest)].
+    end);
+tail_page_json(_Workspace, _After, _Limit) ->
+    {error, <<"page limit must be positive">>}.
 
 ensure_table(Name, Attributes) ->
     case mnesia:create_table(Name, [{attributes, Attributes}, {disc_copies, [node()]}]) of
