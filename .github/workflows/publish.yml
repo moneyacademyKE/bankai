@@ -63,6 +63,7 @@ jobs:
           gh release upload "$RELEASE_TAG" dist/bankai --clobber
           mkdir -p downloaded
           gh release download "$RELEASE_TAG" --pattern bankai --dir downloaded
+          cmp dist/bankai downloaded/bankai
           chmod +x downloaded/bankai
           expected="${RELEASE_TAG#v}"
           ./downloaded/bankai --version | jq -e --arg version "$expected" '.ok.version == $version'
