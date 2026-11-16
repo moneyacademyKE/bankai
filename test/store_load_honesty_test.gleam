@@ -10,7 +10,7 @@ import bankai/sync/jsonl
 import gleam/set
 import gleam/string
 import gleeunit/should
-import simplifile.{FilePermissions, Read, Write}
+import simplifile.{Execute, FilePermissions, Read, Write}
 
 const dir = "/tmp/bankai_load_honesty"
 
@@ -93,6 +93,15 @@ pub fn messages_unreadable_file_is_error_test() {
   cleanup()
 }
 
+/// A directory is not a missing file and must never look like an empty store.
+pub fn directories_are_not_missing_jsonl_files_test() {
+  let ws = "/tmp/bankai_jsonl_directory_read_test"
+  let _ = should.be_ok(simplifile.create_directory_all(ws))
+  jsonl.load(from: ws) |> should.be_error
+  memory.load(from: ws) |> should.be_error
+  message.load(from: ws) |> should.be_error
+}
+
 /// bk-f250: the file-mode CLI propagates an unreadable tasks.jsonl instead
 /// of answering an empty list — the old load_store mask let the next flush
 /// destroy the file. The envelope is a String, so assert on the error text.
@@ -104,16 +113,34 @@ pub fn cli_list_unreadable_file_is_error_test() {
   cleanup()
 }
 
-/// bk-035b: a failed durable write is the operation's error — creating
-/// against a tasks.jsonl that cannot be written (the path is a directory)
-/// answers "could not write", never ok. The old `let _ =` discard let the
-/// create report success with the store unwritten.
+/// A readable store in an unwritable directory must fail at publication,
+/// not report success. This keeps the write-error regression independent
+/// of the earlier directory-as-file read guard.
 pub fn cli_create_unwritable_store_is_error_test() {
   let ws = "/tmp/bankai_unwritable_store_test"
   let _ = simplifile.delete(ws)
   let _ = simplifile.create_directory_all(ws)
-  let _ = simplifile.create_directory_all(ws <> "/tasks.jsonl")
+  let _ = should.be_ok(simplifile.write("", to: ws <> "/tasks.jsonl"))
+  let restricted =
+    FilePermissions(
+      user: set.new() |> set.insert(Read) |> set.insert(Execute),
+      group: set.new(),
+      other: set.new(),
+    )
+  let _ = should.be_ok(simplifile.set_permissions(ws, to: restricted))
   let out = cli.run_in(ws, ["create", "probe"])
   should.be_true(string.contains(out, "could not write"))
+  let _ =
+    should.be_ok(simplifile.set_permissions(
+      ws,
+      to: FilePermissions(
+        user: set.new()
+          |> set.insert(Read)
+          |> set.insert(Write)
+          |> set.insert(Execute),
+        group: set.new(),
+        other: set.new(),
+      ),
+    ))
   let _ = simplifile.delete(ws)
 }

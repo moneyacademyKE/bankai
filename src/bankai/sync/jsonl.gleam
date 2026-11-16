@@ -60,17 +60,9 @@ pub fn load(from path: String) -> Result(List(Task), String) {
           |> list.filter(fn(line) { string.trim(line) != "" })
           |> list.try_map(serde.task_from_json_string)
       }
-    // Missing file -> empty store (fresh workspace). An existing file that
-    // cannot be read is NOT an empty store: reporting [] would let the next
-    // flush destroy it (bk-31a4).
+    Error(simplifile.Enoent) -> Ok([])
     Error(e) ->
-      case simplifile.is_file(path) {
-        Ok(False) -> Ok([])
-        _ ->
-          Error(
-            "tasks file exists but could not be read: " <> string.inspect(e),
-          )
-      }
+      Error("tasks file exists but could not be read: " <> string.inspect(e))
   }
 }
 
