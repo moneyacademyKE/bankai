@@ -57,8 +57,8 @@ jobs:
             # Keep a recoverable copy before replacing a previously uploaded binary.
             mkdir -p previous
             gh release download "$RELEASE_TAG" --pattern bankai --dir previous
-            mv previous/bankai "previous/bankai-before-${GITHUB_RUN_ID}"
-            gh release upload "$RELEASE_TAG" "previous/bankai-before-${GITHUB_RUN_ID}"
+            mv previous/bankai "previous/bankai-before-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+            gh release upload "$RELEASE_TAG" "previous/bankai-before-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           fi
           gh release upload "$RELEASE_TAG" dist/bankai --clobber
           mkdir -p downloaded
